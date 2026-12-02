@@ -34,12 +34,6 @@ networks:
        - subnet: 10.10.10.0/24
 
 
-
-volumes:
-  dispatcharr_data:
-
-
-
 services:
   jellyfin:
     image: ghcr.io/jellyfin/jellyfin:latest
@@ -59,6 +53,17 @@ services:
       - type: bind
         source: /data/media/tv
         target: /series
+    networks:
+      - arr-net
+
+  jellyfin-exporter:
+    image: ghcr.io/quasar/jellyfin-exporter:latest
+    environment:
+      - JELLYFIN_URL=http://jellyfin:8096
+      - JELLYFIN_API_KEY=${JELLYFIN_API_KEY}
+    ports:
+      - 9027:9027
+    restart: unless-stopped
     networks:
       - arr-net
 
@@ -122,6 +127,8 @@ services:
       interval: 15s
       retries: 3
     restart: unless-stopped
+    networks:
+      - arr-net
 
   Prowlarr:
     image: lscr.io/linuxserver/prowlarr:latest
@@ -149,11 +156,24 @@ services:
         - ./config/qbittorrent:/config
         - /data:/data
 
-
+  qbittorrent-exporter:
+    image: caseyscarborough/qbittorrent-exporter:latest
+    container_name: qbittorrent-exporter
+    restart: unless-stopped
+    environment:
+      - QBITTORRENT_USERNAME=${QBITTORRENT_USERNAME}
+      - QBITTORRENT_PASSWORD=${QBITTORRENT_PASSWORD}
+      - QBITTORRENT_BASE_URL=http://vpn:8090
+    ports:
+      - "17871:17871"
+    depends_on:
+      - qbittorrent
+    networks:
+     - arr-net 
 
 
   vpn:
-    image: qmcgaw/gluetun
+    image: qmcgaw/gluetun:latest
     container_name: vpn
     hostname: vpn
     cap_add:
@@ -189,32 +209,12 @@ services:
       - radarr=10.10.10.3
     restart: always
 
-
-  gluetun-webui:
-    image: scuzza/gluetun-webui:latest
-    container_name: gluetun-webui
+  gluetun-exporter:
+    image: ghcr.io/crstian19/gluetun-exporter:latest
+    network_mode: "service:vpn"
+    environment:
+      - GLUETUN_AUTH_METHOD=apikey
+      - GLUETUN_AUTH_APIKEY=${GLUETUN_API_KEY}
+      # ... see configuration section for required auth env vars
     depends_on:
       - vpn
-    ports:
-      - "127.0.0.1:3000:3000"
-    environment:
-      # gluetun container is named "vpn"
-      - GLUETUN_CONTROL_URL=http://vpn:8000
-      - GLUETUN_API_KEY=${GLUETUN_API_KEY}
-    networks:
-      arr-net:
-        ipv4_address: 10.10.10.20
-    restart: unless-stopped
-    read_only: true
-    tmpfs:
-      - /tmp
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
-      interval: 30s
-      timeout: 5s
-      start_period: 10s
-      retries: 3
