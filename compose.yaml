@@ -200,6 +200,7 @@ services:
       # expose ports for services behind vpn
       - 8090:8090 # qbittorrent ui
       - 9696:9696 # prowlarr ui
+      - 9586:9586 # gluetun exporter
     networks:
       arr-net:
         ipv4_address: 10.10.10.10
@@ -215,6 +216,5 @@ services:
     environment:
       - GLUETUN_AUTH_METHOD=apikey
       - GLUETUN_AUTH_APIKEY=${GLUETUN_API_KEY}
-      # ... see configuration section for required auth env vars
     depends_on:
       - vpn
