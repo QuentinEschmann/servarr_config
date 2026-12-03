@@ -31,7 +31,8 @@ networks:
   arr-net:
     ipam:
       config:
-       - subnet: 10.10.10.0/24
+        - subnet: 10.10.10.0/24
+          ip_range: 10.10.10.128/25
 
 
 services:
